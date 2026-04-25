@@ -50,6 +50,11 @@ __rcode int gzip_parse_header(const unsigned char *src, unsigned long len)
 {
 	int i, flags;
 
+	if (len < 10) {
+		puts ("Error: gunzip out of data in header\n");
+		return (-1);
+	}
+
 	/* skip header */
 	i = 10;
 	flags = src[3];
@@ -57,13 +62,22 @@ __rcode int gzip_parse_header(const unsigned char *src, unsigned long len)
 		puts ("Error: Bad gzipped data\n");
 		return (-1);
 	}
-	if ((flags & EXTRA_FIELD) != 0)
+	if ((flags & EXTRA_FIELD) != 0) {
+		if (len < 12) {
+			puts ("Error: gunzip out of data in header\n");
+			return (-1);
+		}
 		i = 12 + src[10] + (src[11] << 8);
+		if ((unsigned long)i > len) {
+			puts ("Error: gunzip out of data in header\n");
+			return (-1);
+		}
+	}
 	if ((flags & ORIG_NAME) != 0)
-		while (src[i++] != 0)
+		while ((unsigned long)i < len && src[i++] != 0)
 			;
 	if ((flags & COMMENT) != 0)
-		while (src[i++] != 0)
+		while ((unsigned long)i < len && src[i++] != 0)
 			;
 	if ((flags & HEAD_CRC) != 0)
 		i += 2;
@@ -165,19 +179,32 @@ int gzwrite(unsigned char *src, size_t len, struct blk_desc *dev,
 	outblock = lldiv(startoffs, dev->blksz);
 
 	/* skip header */
+	if (len < 10) {
+		puts("Error: gunzip out of data in header\n");
+		return -1;
+	}
 	i = 10;
 	flags = src[3];
 	if (src[2] != DEFLATED || (flags & RESERVED) != 0) {
 		puts("Error: Bad gzipped data\n");
 		return -1;
 	}
-	if ((flags & EXTRA_FIELD) != 0)
+	if ((flags & EXTRA_FIELD) != 0) {
+		if (len < 12) {
+			puts("Error: gunzip out of data in header\n");
+			return -1;
+		}
 		i = 12 + src[10] + (src[11] << 8);
+		if ((size_t)i > len) {
+			puts("Error: gunzip out of data in header\n");
+			return -1;
+		}
+	}
 	if ((flags & ORIG_NAME) != 0)
-		while (src[i++] != 0)
+		while (i < len && src[i++] != 0)
 			;
 	if ((flags & COMMENT) != 0)
-		while (src[i++] != 0)
+		while (i < len && src[i++] != 0)
 			;
 	if ((flags & HEAD_CRC) != 0)
 		i += 2;
